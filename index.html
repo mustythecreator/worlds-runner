@@ -54,7 +54,7 @@ canvas{display:block}
 <div id="st">Stumbled! Avoid the next one</div>
 <div id="msg"><h1>Worlds Runner</h1><p>Swipe ← → to change lane</p><p>Swipe ↑ to jump · ↓ to slide</p><p>Double-tap = use a hover mat if you own one · tap a stored icon to use it</p><p><b>Tap to start</b></p><p><button id="skin" style="font:600 17px sans-serif;padding:10px 18px;border-radius:22px;border:1px solid #fff8;background:#0006;color:#fff">Runner: Hero  ▶</button></p>
 <p id="dbg2" style="font-size:12px;opacity:.8;max-width:90%;word-break:break-all;margin:2px 0"></p>
-<p id="dbg" style="font-size:13px;opacity:.85;max-width:90%;word-break:break-all">v12.1 · loading character…</p></div>
+<p id="dbg" style="font-size:13px;opacity:.85;max-width:90%;word-break:break-all">v12.2 · loading character…</p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
@@ -399,7 +399,7 @@ const dbg=t=>{const d=document.getElementById('dbg');if(d)d.textContent=t};
 THREE.DefaultLoadingManager.onError=u=>{dbg('✗ could not load: '+u);d2('✗ '+String(u).split('/').slice(-2).join('/'))};
 let ready=false;
 THREE.DefaultLoadingManager.onProgress=(u,i,t)=>{if(!ready)dbg('Loading '+i+' / '+t+' files…')};
-THREE.DefaultLoadingManager.onLoad=()=>{ready=true;dbg('v12.1 · ✓ ready')};
+THREE.DefaultLoadingManager.onLoad=()=>{ready=true;dbg('v12.2 · ✓ ready')};
 // watchdog: if one file never finishes loading, name it on screen and start without it after ~9 s
 const PEND=new Map();let lastProg=performance.now();
 {const M=THREE.DefaultLoadingManager,is=M.itemStart,ie=M.itemEnd;
@@ -1218,6 +1218,10 @@ function forkStep(dt,fwd){ // where the road is under the runner, and the left/r
  if(show&&ok){const x=Math.round((50+fkTvS*45)*2)/2;if(fkMk!==x){fkMk=x;document.getElementById('fkd').style.left=x+'%'}}
 }
 
+function clearTile(t){
+ while(t.children.length){const c=t.children[0];t.remove(c);if(c.userData.own&&c.geometry)c.geometry.dispose()}
+ t.userData.fl=[];t.userData.col=null;t.userData.mx=[];t.userData.cr=[];t.userData.hot=[];
+}
 function build(t,idx){clearTile(t);t.userData.idx=idx;for(const _ of buildG(t,idx));} // all at once
 const BQ=[];
 function qbuild(t,idx){clearTile(t);t.userData.idx=idx;BQ.push(buildG(t,idx))} // a bit per frame
