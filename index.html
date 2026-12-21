@@ -14,7 +14,7 @@ canvas{display:block}
 .pr img{width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px #0008;background:#1b2447}
 .pr b{display:block;width:120px;height:14px;border-radius:8px;background:#1b2447;border:2px solid #fff;overflow:hidden;box-shadow:0 2px 6px #0008}
 .pr i{display:block;height:100%;transition:width .15s linear}
-#stash{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;gap:12px;justify-content:center;pointer-events:none}
+#stash{position:fixed;left:auto;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:flex;gap:10px;justify-content:flex-end;pointer-events:none}
 #stash img{width:54px;height:54px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px #000a;background:#1b2447;pointer-events:auto}
 #stash img.first{border-color:#ffd84a;animation:pls 1s infinite}
 @keyframes pls{50%{transform:scale(1.14)}}
@@ -54,7 +54,7 @@ canvas{display:block}
 <div id="st">Stumbled! Avoid the next one</div>
 <div id="msg"><h1>Worlds Runner</h1><p>Swipe ← → to change lane</p><p>Swipe ↑ to jump · ↓ to slide</p><p>Double-tap = use a hover mat if you own one · tap a stored icon to use it</p><p><b>Tap to start</b></p><p><button id="skin" style="font:600 17px sans-serif;padding:10px 18px;border-radius:22px;border:1px solid #fff8;background:#0006;color:#fff">Runner: Hero  ▶</button></p>
 <p id="dbg2" style="font-size:12px;opacity:.8;max-width:90%;word-break:break-all;margin:2px 0"></p>
-<p id="dbg" style="font-size:13px;opacity:.85;max-width:90%;word-break:break-all">v12.2 · loading character…</p></div>
+<p id="dbg" style="font-size:13px;opacity:.85;max-width:90%;word-break:break-all">v12.3 · loading character…</p></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
@@ -349,8 +349,10 @@ function roadTex(w){
  if(!jg){g.fillStyle='#8a8d94';g.fillRect(0,0,9,960);g.fillRect(247,0,9,960)}
  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return w.tex=t;
 }
-const R=new THREE.WebGLRenderer({antialias:devicePixelRatio<2,powerPreference:'high-performance'});
-let PRq=Math.min(devicePixelRatio,1.5);R.setPixelRatio(PRq);
+const QP=new URLSearchParams(location.search).get('q'); // ?q=high keeps full sharpness, ?q=low forces a lighter picture
+const PRMAX=Math.min(devicePixelRatio,2);
+const R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+let PRq=QP==='low'?1:PRMAX;R.setPixelRatio(PRq);
 document.body.prepend(R.domElement);
 AX=Math.min(4,R.capabilities.getMaxAnisotropy());
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.1,120);
@@ -359,14 +361,13 @@ S.fog=new THREE.Fog(W[0].sky,45,125);
 S.add(new THREE.HemisphereLight(0xdff3ff,0x4a6b3a,1.1));
 const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(5,10,5);S.add(dl);
 function rs(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
-// dynamic resolution: lower the render resolution when frames get slow, raise it again when there is room
-let ftA=16.7,lastRs=0,rsDown=0;
+// dynamic resolution: only steps down when the game really runs slowly, never below 1.0, and not while the first seconds are loading
+let ftA=16.7,lastRs=0,rsDown=0;const T0=performance.now();
 function adapt(raw,now){
- if(raw>200)return;ftA+=(raw-ftA)*.04;
- if(now-lastRs<2500)return;
- const cap=Math.min(devicePixelRatio,1.5);
- if(ftA>23&&PRq>.7){PRq=Math.max(.7,PRq-.15);R.setPixelRatio(PRq);rs();lastRs=now;rsDown++}
- else if(ftA<17.5&&PRq<cap&&rsDown<3){PRq=Math.min(cap,PRq+.1);R.setPixelRatio(PRq);rs();lastRs=now+4000}
+ if(QP||raw>200||now-T0<8000)return;ftA+=(raw-ftA)*.04;
+ if(now-lastRs<3000)return;
+ if(ftA>27&&PRq>1){PRq=Math.max(1,PRq-.25);R.setPixelRatio(PRq);rs();lastRs=now;rsDown++}
+ else if(ftA<19&&PRq<PRMAX&&rsDown<4){PRq=Math.min(PRMAX,PRq+.25);R.setPixelRatio(PRq);rs();lastRs=now+3000}
 }
 addEventListener('resize',rs);rs();
 
@@ -399,7 +400,7 @@ const dbg=t=>{const d=document.getElementById('dbg');if(d)d.textContent=t};
 THREE.DefaultLoadingManager.onError=u=>{dbg('✗ could not load: '+u);d2('✗ '+String(u).split('/').slice(-2).join('/'))};
 let ready=false;
 THREE.DefaultLoadingManager.onProgress=(u,i,t)=>{if(!ready)dbg('Loading '+i+' / '+t+' files…')};
-THREE.DefaultLoadingManager.onLoad=()=>{ready=true;dbg('v12.2 · ✓ ready')};
+THREE.DefaultLoadingManager.onLoad=()=>{ready=true;dbg('v12.3 · ✓ ready')};
 // watchdog: if one file never finishes loading, name it on screen and start without it after ~9 s
 const PEND=new Map();let lastProg=performance.now();
 {const M=THREE.DefaultLoadingManager,is=M.itemStart,ie=M.itemEnd;
