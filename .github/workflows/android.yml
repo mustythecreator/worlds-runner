@@ -1,0 +1,78 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Bundle the game and its libraries (no internet needed in the app)
+        run: |
+          mkdir -p www/lib
+          cp index.html www/index.html
+          cp -r assets www/assets
+          python3 - <<'PY'
+          import re, os, urllib.request
+          p = 'www/index.html'
+          s = open(p, encoding='utf8').read()
+          urls = re.findall(r'<script[^>]+src="(https?://[^"]+)"', s)
+          for i, u in enumerate(urls):
+              name = 'lib/%d_%s' % (i, os.path.basename(u.split('?')[0]) or 'x.js')
+              urllib.request.urlretrieve(u, 'www/' + name)
+              s = s.replace(u, name)
+          open(p, 'w', encoding='utf8').write(s)
+          print('bundled', len(urls), 'scripts')
+          PY
+
+      - name: Create the Android app with Capacitor
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "Worlds Runner" com.mustythecreator.worldsrunner --web-dir www
+          npx cap add android
+          # portrait only, full screen
+          sed -i 's/<activity /<activity android:screenOrientation="portrait" /' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">#&\n        <item name="android:windowFullscreen">true</item>#' android/app/src/main/res/values/styles.xml || true
+          npx cap sync android
+
+      - name: Use a fixed debug signing key (new builds then install over old ones)
+        run: |
+          mkdir -p ~/.android
+          echo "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" | base64 -d > ~/.android/debug.keystore
+
+      - name: Build the debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Keep the APK as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: worlds-runner-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish the APK as a download link (Releases)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk worlds-runner.apk
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest worlds-runner.apk --target ${{ github.sha }} --title "Latest test build" --notes "Built from the latest push. Download worlds-runner.apk and install it." --prerelease
